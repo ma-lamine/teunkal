@@ -76,7 +76,7 @@ Regarder une longue vidéo YouTube pour en extraire l'essentiel prend du temps. 
 ### 1. Cloner le dépôt
 
 ```bash
-git clone https://github.com/VOTRE_USERNAME/teunkal.git
+git clone https://github.com/ma-lamine/teunkal.git
 cd teunkal
 ```
 
@@ -106,6 +106,21 @@ ANTHROPIC_API_KEY=votre-cle-claude  # optionnel mais recommandé
 docker compose up -d
 ```
 
+À la première exécution, Docker **construit** l’image de l’app (`build: .` dans `docker-compose.yml`) puis démarre `db` et `app`.
+
+Après une modification du code ou du `Dockerfile`, **reconstruire** l’image avant de relancer :
+
+```bash
+docker compose up -d --build
+```
+
+Ou, équivalent en deux étapes :
+
+```bash
+docker compose build
+docker compose up -d
+```
+
 L'application est accessible sur : **http://localhost:5000**
 
 ### 4. Vérifier le statut
@@ -117,26 +132,95 @@ docker compose ps
 # Logs de l'application
 docker compose logs -f app
 
-# Health check
+# Logs de tous les services (app + base)
+docker compose logs -f
+
+# Logs PostgreSQL uniquement
+docker compose logs -f db
+
+# Redémarrer uniquement le service app (sans rebuild)
+docker compose restart app
+
+# Health check (Linux / macOS / Git Bash)
 curl http://localhost:5000/health
 ```
 
 ### 5. Arrêter
 
 ```bash
-docker compose down        # arrêt
-docker compose down -v     # arrêt + suppression des volumes
+docker compose down        # arrêt des conteneurs et du réseau
+docker compose down -v     # idem + suppression du volume PostgreSQL (données effacées)
 ```
+
+### Référence rapide — commandes Docker
+
+| Action | Commande |
+|--------|----------|
+| Démarrer en arrière-plan | `docker compose up -d` |
+| Rebuild + démarrer | `docker compose up -d --build` |
+| Construire l’image sans démarrer | `docker compose build` |
+| État des services | `docker compose ps` |
+| Logs app | `docker compose logs -f app` |
+| Redémarrer app | `docker compose restart app` |
+| Arrêt | `docker compose down` |
+| Arrêt + données DB | `docker compose down -v` |
+| Health depuis le conteneur | `docker compose exec app python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:5000/health').read().decode())"` |
+| Inspecter le réseau | `docker network inspect teunkal_net` |
+
+---
+
+## 🐳 Publier l'image Docker Hub (manuel)
+
+Cette section est utile si vous devez montrer (pendant la présentation) que l’image Docker peut être construite et poussée vers Docker Hub.
+
+1. Se connecter à Docker Hub
+
+```bash
+docker login -u lemiine
+```
+
+2. Construire l’image
+
+```bash
+docker build -t <votre_docker_hub_username>/teunkal:latest .
+```
+
+3. Pousser l’image
+
+```bash
+docker push <votre_docker_hub_username>/teunkal:latest
+```
+
+> Remarque : dans ce projet, l’image est aussi construite automatiquement via le CI/CD GitHub Actions (`.github/workflows/ci-cd.yml`).
 
 ---
 
 ## 🐳 Utilisation de l'image Docker Hub
 
+L’image publiée par le CI/CD est du type `<votre_utilisateur_docker_hub>/teunkal:latest` (voir le secret `DOCKER_HUB_USERNAME` dans GitHub Actions).
+
 ```bash
-docker pull VOTRE_USERNAME/teunkal:latest
+docker pull <votre_utilisateur_docker_hub>/teunkal:latest
 ```
 
+Pour lancer uniquement une image pré-tirée sans builder depuis les sources, il faudrait adapter la stack (par défaut ce dépôt utilise `docker compose` avec `build: .`).
+
 ---
+
+## 📌 Publier le code sur GitHub (manuel)
+
+Pour respecter l’exigence « dépôt GitHub public », vous pouvez pousser le projet avec ces commandes :
+
+```bash
+git init
+git add .
+git commit -m "Initial commit"
+git branch -M main
+git remote add origin https://github.com/<votre_utilisateur>/<votre_repo>.git
+git push -u origin main
+```
+
+> Conseil : assurez-vous que le dépôt contient bien `Dockerfile`, `docker-compose.yml` (si utilisé) et `README.md`.
 
 ## 📁 Structure du projet
 
@@ -199,6 +283,12 @@ Le pipeline se déclenche à chaque push sur `main` :
 1. **Tests** : lance `pytest` avec PostgreSQL en service GitHub Actions
 2. **Build** : construit l'image Docker
 3. **Push** : publie l'image sur Docker Hub (`latest` + tag SHA)
+
+Pour vérifier facilement après un push : allez sur l’onglet `Actions` de GitHub (workflow `CI/CD`), puis après succès, faites un `docker pull` en local sur votre machine avec :
+
+```bash
+docker pull <votre_utilisateur_docker_hub>/teunkal:latest
+```
 
 ### Configuration des secrets GitHub
 
