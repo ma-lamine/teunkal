@@ -182,13 +182,13 @@ docker login -u lemiine
 2. Construire l’image
 
 ```bash
-docker build -t <votre_docker_hub_username>/teunkal:latest .
+docker build -t lemiine/teunkal:latest .
 ```
 
 3. Pousser l’image
 
 ```bash
-docker push <votre_docker_hub_username>/teunkal:latest
+docker push lemiine/teunkal:latest
 ```
 
 > Remarque : dans ce projet, l’image est aussi construite automatiquement via le CI/CD GitHub Actions (`.github/workflows/ci-cd.yml`).
@@ -197,30 +197,15 @@ docker push <votre_docker_hub_username>/teunkal:latest
 
 ## 🐳 Utilisation de l'image Docker Hub
 
-L’image publiée par le CI/CD est du type `<votre_utilisateur_docker_hub>/teunkal:latest` (voir le secret `DOCKER_HUB_USERNAME` dans GitHub Actions).
+L’image publiée par le CI/CD est du type `lemiine/teunkal:latest` (voir le secret `DOCKER_HUB_USERNAME` dans GitHub Actions).
 
 ```bash
-docker pull <votre_utilisateur_docker_hub>/teunkal:latest
+docker pull lemiine/teunkal:latest
 ```
 
 Pour lancer uniquement une image pré-tirée sans builder depuis les sources, il faudrait adapter la stack (par défaut ce dépôt utilise `docker compose` avec `build: .`).
 
 ---
-
-## 📌 Publier le code sur GitHub (manuel)
-
-Pour respecter l’exigence « dépôt GitHub public », vous pouvez pousser le projet avec ces commandes :
-
-```bash
-git init
-git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin https://github.com/<votre_utilisateur>/<votre_repo>.git
-git push -u origin main
-```
-
-> Conseil : assurez-vous que le dépôt contient bien `Dockerfile`, `docker-compose.yml` (si utilisé) et `README.md`.
 
 ## 📁 Structure du projet
 
@@ -287,7 +272,7 @@ Le pipeline se déclenche à chaque push sur `main` :
 Pour vérifier facilement après un push : allez sur l’onglet `Actions` de GitHub (workflow `CI/CD`), puis après succès, faites un `docker pull` en local sur votre machine avec :
 
 ```bash
-docker pull <votre_utilisateur_docker_hub>/teunkal:latest
+docker pull lemiine/teunkal:latest
 ```
 
 ### Configuration des secrets GitHub

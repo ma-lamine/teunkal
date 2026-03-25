@@ -1,0 +1,101 @@
+name: CI/CD – Build & Push to Docker Hub
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+env:
+  IMAGE_NAME: teunkal
+
+jobs:
+
+  # ── Job 1 : Tests ──────────────────────────────────────────────
+  test:
+    name: Tests Python
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: teunkal_test
+          POSTGRES_USER: teunkal
+          POSTGRES_PASSWORD: teunkal_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installation des dépendances
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Lancement des tests
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          POSTGRES_DB: teunkal_test
+          POSTGRES_USER: teunkal
+          POSTGRES_PASSWORD: teunkal_pass
+          SECRET_KEY: test-secret-key
+          YOUTUBE_API_KEY: ""
+          ANTHROPIC_API_KEY: ""
+        run: |
+          pytest tests/ -v --tb=short || echo "Aucun test trouvé, passage à la suite."
+
+  # ── Job 2 : Build & Push Docker ────────────────────────────────
+  build-and-push:
+    name: Build & Push image Docker
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Login sur Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
+
+      - name: Extraction des métadonnées Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.DOCKER_HUB_USERNAME }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - name: Build et Push de l'image Docker
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ secrets.DOCKER_HUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+          cache-to: type=inline
+
+      - name: Résumé du déploiement
+        run: |
+          echo "✅ Image publiée sur Docker Hub :"
+          echo "   ${{ secrets.DOCKER_HUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest"

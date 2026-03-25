@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}{{ summary.title }} – Teunkal{% endblock %}
+
+{% block content %}
+<div class="detail-page">
+  <a href="{{ url_for('main.index') }}" class="back-link">← Retour</a>
+
+  <div class="detail-hero">
+    <div class="detail-thumb">
+      <img src="{{ summary.thumbnail_url }}" alt="{{ summary.title }}" />
+      <a
+        href="https://www.youtube.com/watch?v={{ summary.video_id }}"
+        target="_blank"
+        rel="noopener"
+        class="watch-btn"
+      >▶ Regarder sur YouTube</a>
+    </div>
+    <div class="detail-meta">
+      <h1 class="detail-title">{{ summary.title }}</h1>
+      <p class="detail-channel">📺 {{ summary.channel }}</p>
+      <div class="detail-stats">
+        {% if summary.duration %}<span>⏱ {{ summary.duration }}</span>{% endif %}
+        {% if summary.view_count > 0 %}<span>👁 {{ '{:,}'.format(summary.view_count).replace(',', ' ') }} vues</span>{% endif %}
+        {% if summary.published_at %}<span>📅 {{ summary.published_at }}</span>{% endif %}
+        {% if summary.transcript_language and summary.transcript_language != 'unknown' %}
+        <span>🌐 Transcript : {{ summary.transcript_language }}</span>
+        {% endif %}
+      </div>
+      {% if summary.tags %}
+      <div class="detail-tags">
+        {% for tag in summary.tags.split(',')[:6] %}
+        <span class="tag">{{ tag.strip() }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Key Points -->
+  {% set kp = summary.key_points %}
+  {% if kp %}
+  <div class="key-points-box">
+    <h2 class="section-label">Points clés</h2>
+    <ul class="key-points-list">
+      {% for point in kp %}
+      <li>{{ point }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <!-- Summaries tabs -->
+  <div class="summary-tabs">
+    <button class="tab-btn active" onclick="switchTab(this, 'fr')">🇫🇷 Résumé FR</button>
+    <button class="tab-btn" onclick="switchTab(this, 'en')">🇬🇧 English</button>
+  </div>
+
+  <div class="summary-content" id="tab-fr">
+    <div class="summary-text">{{ summary.summary_fr | replace('\n', '<br>') | safe }}</div>
+  </div>
+  <div class="summary-content hidden" id="tab-en">
+    <div class="summary-text">{{ summary.summary_en | replace('\n', '<br>') | safe }}</div>
+  </div>
+
+  <div class="detail-actions">
+    <button class="action-btn danger" onclick="deleteSummary({{ summary.id }})">🗑 Supprimer ce résumé</button>
+    <a
+      href="https://www.youtube.com/watch?v={{ summary.video_id }}"
+      target="_blank"
+      rel="noopener"
+      class="action-btn primary"
+    >▶ Voir la vidéo</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchTab(btn, lang) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.summary-content').forEach(c => c.classList.add('hidden'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + lang).classList.remove('hidden');
+}
+
+function deleteSummary(id) {
+  if (!confirm('Supprimer ce résumé ?')) return;
+  fetch('/summary/' + id, { method: 'DELETE' })
+    .then(r => r.json())
+    .then(() => { window.location = '/'; });
+}
+</script>
+{% endblock %}

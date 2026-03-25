@@ -1,0 +1,68 @@
+# ── Teunkal – Docker Compose ──────────────────────────────────────
+# Réseau interne : teunkal_net
+# Services : app (Flask/Gunicorn) + db (PostgreSQL)
+
+services:
+
+  # ── PostgreSQL database ─────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: teunkal_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-teunkal_db}
+      POSTGRES_USER: ${POSTGRES_USER:-teunkal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-teunkal_pass}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - teunkal_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-teunkal} -d ${POSTGRES_DB:-teunkal_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Flask application ───────────────────────────────────────────
+  app:
+    build: .
+    image: ${DOCKER_HUB_USERNAME:-youruser}/teunkal:latest
+    container_name: teunkal_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Database
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-teunkal_db}
+      POSTGRES_USER: ${POSTGRES_USER:-teunkal}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-teunkal_pass}
+      # App
+      SECRET_KEY: ${SECRET_KEY:-changeme-in-production}
+      # API Keys (set in .env file)
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "5000:5000"
+    networks:
+      - teunkal_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+# ── Network ────────────────────────────────────────────────────────
+networks:
+  teunkal_net:
+    driver: bridge
+    name: teunkal_net
+
+# ── Volumes ────────────────────────────────────────────────────────
+volumes:
+  pg_data:
+    name: teunkal_pg_data

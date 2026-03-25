@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Teunkal – Résumez vos vidéos YouTube{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-inner">
+    <h1 class="hero-title">
+      Résumez n'importe<br/>quelle vidéo YouTube<br/>
+      <span class="accent">en secondes.</span>
+    </h1>
+    <p class="hero-sub">Collez une URL, obtenez un résumé IA structuré — en français et en anglais.</p>
+
+    <div class="search-box" id="searchBox">
+      <input
+        type="text"
+        id="urlInput"
+        class="search-input"
+        placeholder="https://www.youtube.com/watch?v=..."
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="search-btn" id="submitBtn" onclick="submitUrl()">
+        <span class="btn-label">Résumer</span>
+        <span class="btn-icon">→</span>
+      </button>
+    </div>
+
+    <div id="statusMsg" class="status-msg hidden"></div>
+    <div id="loadingBar" class="loading-bar hidden">
+      <div class="loading-fill"></div>
+    </div>
+  </div>
+
+  <div class="hero-decoration">
+    <div class="deco-circle c1"></div>
+    <div class="deco-circle c2"></div>
+    <div class="deco-circle c3"></div>
+  </div>
+</section>
+
+{% if summaries %}
+<section class="summaries-section">
+  <div class="section-header">
+    <h2 class="section-title">Résumés récents</h2>
+    <span class="section-count">{{ pagination.total }} vidéo{{ 's' if pagination.total > 1 else '' }}</span>
+  </div>
+
+  <div class="cards-grid">
+    {% for s in summaries %}
+    <article class="card" onclick="location.href='{{ url_for('main.detail', summary_id=s.id) }}'">
+      <div class="card-thumb">
+        <img src="{{ s.thumbnail_url }}" alt="{{ s.title }}" loading="lazy" />
+        <span class="card-duration">{{ s.duration }}</span>
+        <div class="card-play">▶</div>
+      </div>
+      <div class="card-body">
+        <h3 class="card-title">{{ s.title }}</h3>
+        <p class="card-channel">{{ s.channel }}</p>
+        {% if s.summary_fr %}
+        <p class="card-excerpt">{{ s.summary_fr[:180] | replace('\n', ' ') }}…</p>
+        {% endif %}
+        <div class="card-meta">
+          <span class="card-date">{{ s.created_at.strftime('%d/%m/%Y') }}</span>
+          {% if s.view_count > 0 %}
+          <span class="card-views">{{ '{:,}'.format(s.view_count).replace(',', ' ') }} vues</span>
+          {% endif %}
+          <button class="card-delete" onclick="event.stopPropagation(); deleteCard({{ s.id }}, this)">✕</button>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <div class="pagination">
+    {% if pagination.has_prev %}
+    <a href="{{ url_for('main.index', page=pagination.prev_num) }}" class="page-btn">← Précédent</a>
+    {% endif %}
+    <span class="page-info">{{ pagination.page }} / {{ pagination.pages }}</span>
+    {% if pagination.has_next %}
+    <a href="{{ url_for('main.index', page=pagination.next_num) }}" class="page-btn">Suivant →</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🎬</div>
+  <p>Aucun résumé encore. Collez une URL ci-dessus pour commencer !</p>
+</div>
+{% endif %}
+{% endblock %}
