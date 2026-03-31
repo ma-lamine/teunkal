@@ -1,5 +1,6 @@
 import json
 from flask import Blueprint, render_template, request, jsonify, current_app, abort
+from sqlalchemy import or_, text
 from .extensions import db
 from .models import Summary
 from .services import (
@@ -35,30 +36,32 @@ def summarize():
     if not video_id:
         return jsonify({"error": "URL YouTube invalide"}), 400
 
-    # Return cached result if exists
+    # Retourne le résultat déjà calculé s'il existe.
     existing = Summary.query.filter_by(video_id=video_id).first()
     if existing:
         return jsonify({"status": "cached", "data": existing.to_dict()})
 
-    # Fetch metadata
+    # Récupère les métadonnées de la vidéo.
     api_key = current_app.config["YOUTUBE_API_KEY"]
     info = get_video_info(video_id, api_key)
     if not info:
         return jsonify({"error": "Vidéo introuvable ou API YouTube non configurée"}), 404
 
-    # Fetch transcript
+    # Récupère la transcription.
     transcript, lang = get_transcript(video_id)
 
-    # Summarize
+    # Génère le résumé.
     anthropic_key = current_app.config["ANTHROPIC_API_KEY"]
     summary_data = summarize_with_claude(
         transcript=transcript,
         title=info["title"],
         description=info.get("description", ""),
         anthropic_api_key=anthropic_key,
+        anthropic_model=current_app.config["ANTHROPIC_MODEL"],
     )
+    warning = summary_data.pop("summary_warning", None)
 
-    # Persist
+    # Enregistre le résultat en base.
     record = Summary(
         video_id=video_id,
         title=info["title"],
@@ -76,7 +79,10 @@ def summarize():
     db.session.add(record)
     db.session.commit()
 
-    return jsonify({"status": "created", "data": record.to_dict()})
+    response = {"status": "created", "data": record.to_dict()}
+    if warning:
+        response["warning"] = warning
+    return jsonify(response)
 
 
 @main.route("/summary/<int:summary_id>")
@@ -99,10 +105,34 @@ def api_summaries():
     return jsonify([s.to_dict() for s in summaries])
 
 
+@main.route("/api/summaries/search")
+def api_search_summaries():
+    q = request.args.get("q", "", type=str).strip()
+    if not q:
+        return jsonify({"error": "paramètre q manquant"}), 400
+
+    pattern = f"%{q}%"
+    results = (
+        Summary.query.filter(
+            or_(
+                Summary.title.ilike(pattern),
+                Summary.channel.ilike(pattern),
+                Summary.tags.ilike(pattern),
+                Summary.summary_fr.ilike(pattern),
+                Summary.summary_en.ilike(pattern),
+            )
+        )
+        .order_by(Summary.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    return jsonify([s.to_dict() for s in results])
+
+
 @main.route("/health")
 def health():
     try:
-        db.session.execute(db.text("SELECT 1"))
+        db.session.execute(text("SELECT 1"))
         return jsonify({"status": "ok", "db": "connected"})
     except Exception as e:
         return jsonify({"status": "error", "db": str(e)}), 500
